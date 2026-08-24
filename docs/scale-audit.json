@@ -1,0 +1,465 @@
+{
+  "generatedAt": "2026-08-24T13:45:48.676Z",
+  "mongodb": "6.0.14",
+  "scale": {
+    "users": 2000,
+    "listings": 4000,
+    "messages": 60000,
+    "sessions": 12000
+  },
+  "repeats": 5,
+  "deepPage": 50,
+  "messageLimit": 30,
+  "listingLimit": 20,
+  "note": "keysExamined/docsExamined/nReturned are deterministic properties of the plan. ms is the median of `repeats` runs on an in-memory server and is indicative only.",
+  "results": [
+    {
+      "group": "Channel messages",
+      "case": "page 1 (limit 30)",
+      "note": null,
+      "before": {
+        "label": "offset — Phase 1",
+        "nReturned": 30,
+        "keysExamined": 30,
+        "docsExamined": 30,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "channelId_1_createdAt_1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "after": {
+        "label": "cursor — P3-01",
+        "nReturned": 31,
+        "keysExamined": 31,
+        "docsExamined": 31,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "channelId_1__id_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "group": "Channel messages",
+      "case": "page 50 (skip 1470)",
+      "note": "The offset case is the whole argument for P3-01: the work grows with depth, the cursor case does not.",
+      "before": {
+        "label": "offset — Phase 1",
+        "nReturned": 30,
+        "keysExamined": 1500,
+        "docsExamined": 30,
+        "ms": 1,
+        "plan": "LIMIT ← FETCH ← SKIP ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "channelId_1_createdAt_1"
+        ],
+        "msRuns": [
+          1,
+          1,
+          1,
+          1,
+          2
+        ]
+      },
+      "after": {
+        "label": "cursor — P3-01",
+        "nReturned": 31,
+        "keysExamined": 31,
+        "docsExamined": 31,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "channelId_1__id_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "group": "Channel messages",
+      "case": "total count per page",
+      "note": "Phase 1 returned `totalMessages`, so every page paid for a count of the whole channel. P3-01 drops it for `hasMore`, which the extra-row trick answers for free — hence 0 examined: there is no second query left to run.",
+      "before": {
+        "label": "countDocuments — Phase 1",
+        "nReturned": 41911,
+        "keysExamined": 41912,
+        "docsExamined": 0,
+        "ms": 49,
+        "plan": "COUNT_SCAN",
+        "blockingSort": false,
+        "indexes": [
+          "channelId_1_createdAt_1"
+        ],
+        "msRuns": [
+          48,
+          49,
+          49,
+          49,
+          49
+        ]
+      },
+      "after": {
+        "label": "hasMore via limit+1 — P3-01",
+        "skipped": true
+      }
+    },
+    {
+      "group": "Listings browse",
+      "case": "default (active, newest first)",
+      "note": null,
+      "before": {
+        "label": "Phase 1 indexes",
+        "nReturned": 20,
+        "keysExamined": 20,
+        "docsExamined": 20,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_createdAt_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": {
+        "label": "P2-06 indexes",
+        "nReturned": 20,
+        "keysExamined": 20,
+        "docsExamined": 20,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_createdAt_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "group": "Listings browse",
+      "case": "tag filter (tag=python)",
+      "note": "Phase 1 had two indexes and neither did both halves of this query. `{tags, isActive}` finds the tag but cannot supply `createdAt` order; `{isActive, createdAt}` supplies the order but knows nothing about tags. The planner picked the second and filtered tags out of the stream, which is why the measured cost is documents read and discarded rather than an in-memory sort. P2-06's key does both jobs in one index.",
+      "before": {
+        "label": "Phase 1 indexes",
+        "nReturned": 20,
+        "keysExamined": 231,
+        "docsExamined": 231,
+        "ms": 1,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_createdAt_-1"
+        ],
+        "msRuns": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "after": {
+        "label": "P2-06 indexes",
+        "nReturned": 20,
+        "keysExamined": 20,
+        "docsExamined": 20,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_tags_1_createdAt_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "group": "Listings browse",
+      "case": "mode filter (mode=ONLINE)",
+      "note": null,
+      "before": {
+        "label": "Phase 1 indexes",
+        "nReturned": 20,
+        "keysExamined": 59,
+        "docsExamined": 59,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_createdAt_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": {
+        "label": "P2-06 indexes",
+        "nReturned": 20,
+        "keysExamined": 20,
+        "docsExamined": 20,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_mode_1_createdAt_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "group": "Listings search",
+      "case": "term search (q=\"python\")",
+      "note": "Phase 1 matched `title` with a case-insensitive regex, which no index can serve, and could not see tags or descriptions at all. P2-06 replaced it with the weighted `listing_search` text index.",
+      "before": {
+        "label": "regex on title — Phase 1",
+        "nReturned": 20,
+        "keysExamined": 433,
+        "docsExamined": 433,
+        "ms": 1,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "isActive_1_createdAt_-1"
+        ],
+        "msRuns": [
+          1,
+          1,
+          1,
+          1,
+          3
+        ]
+      },
+      "after": {
+        "label": "$text — P2-06",
+        "nReturned": 20,
+        "keysExamined": 22,
+        "docsExamined": 44,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← TEXT_MATCH ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "listing_search"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "group": "Leaderboard",
+      "case": "snapshot rebuild (top 500)",
+      "note": "Rebuilt at most once per LEADERBOARD_CACHE_MS, but it reads the user table, so it is the one query here whose cost scales with total signups rather than with a page. Read the cold-start row below before treating the ratio here as the whole story.",
+      "before": {
+        "label": "no rank index",
+        "nReturned": 500,
+        "keysExamined": 0,
+        "docsExamined": 2000,
+        "ms": 5,
+        "plan": "SORT ← COLLSCAN",
+        "blockingSort": true,
+        "indexes": [],
+        "msRuns": [
+          5,
+          5,
+          5,
+          5,
+          8
+        ]
+      },
+      "after": {
+        "label": "P2-02 rank index",
+        "nReturned": 500,
+        "keysExamined": 500,
+        "docsExamined": 500,
+        "ms": 1,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "pointsBalance_-1_uniqueMenteeCount_-1_sessionsTaught_-1_createdAt_1"
+        ],
+        "msRuns": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "group": "Leaderboard",
+      "case": "snapshot rebuild — cold start (few eligible)",
+      "note": "The case the pilot actually launches into, and the reason the row above is not the whole story. `$expr` is not an indexable predicate: the index supplies the *sort*, and eligibility is then evaluated on each document fetched. The top row looks free only because points and eligibility correlate — a student with points has taught — so the filter rejects almost nothing near the top of the board. When few accounts are eligible, the same plan walks the whole index looking for 500 rows it will never find. Modelled with a threshold few seeded users clear, which is the same plan against a low-selectivity filter.",
+      "before": {
+        "label": "no rank index",
+        "nReturned": 40,
+        "keysExamined": 0,
+        "docsExamined": 2000,
+        "ms": 3,
+        "plan": "SORT ← COLLSCAN",
+        "blockingSort": true,
+        "indexes": [],
+        "msRuns": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "after": {
+        "label": "P2-02 rank index",
+        "nReturned": 40,
+        "keysExamined": 2000,
+        "docsExamined": 2000,
+        "ms": 5,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "pointsBalance_-1_uniqueMenteeCount_-1_sessionsTaught_-1_createdAt_1"
+        ],
+        "msRuns": [
+          5,
+          5,
+          5,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "group": "Leaderboard",
+      "case": "eligible count",
+      "note": "`countDocuments` on the same `$expr`, run alongside every rebuild to give `totalRanked` a denominator.",
+      "before": {
+        "label": "no rank index",
+        "nReturned": 1231,
+        "keysExamined": 0,
+        "docsExamined": 2000,
+        "ms": 3,
+        "plan": "COLLSCAN",
+        "blockingSort": false,
+        "indexes": [],
+        "msRuns": [
+          2,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "after": {
+        "label": "P2-02 rank index",
+        "nReturned": 1231,
+        "keysExamined": 0,
+        "docsExamined": 2000,
+        "ms": 3,
+        "plan": "COLLSCAN",
+        "blockingSort": false,
+        "indexes": [],
+        "msRuns": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "group": "Session inbox",
+      "case": "requests to me (REQUESTED, newest first)",
+      "note": "Every notification the pilot sends drives a student here, so it is polled harder than anything the criteria name. Included to confirm the P1-06 index actually serves it. Run against the busiest mentor in the seeded data rather than an arbitrary account — an inbox with nothing in it measures nothing.",
+      "before": {
+        "label": "no inbox index",
+        "nReturned": 7,
+        "keysExamined": 0,
+        "docsExamined": 12000,
+        "ms": 11,
+        "plan": "SORT ← COLLSCAN",
+        "blockingSort": true,
+        "indexes": [],
+        "msRuns": [
+          11,
+          11,
+          11,
+          11,
+          12
+        ]
+      },
+      "after": {
+        "label": "P1-06 inbox index",
+        "nReturned": 7,
+        "keysExamined": 7,
+        "docsExamined": 7,
+        "ms": 0,
+        "plan": "LIMIT ← FETCH ← IXSCAN",
+        "blockingSort": false,
+        "indexes": [
+          "teacherId_1_status_1_requestedAt_-1"
+        ],
+        "msRuns": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}
